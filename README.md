@@ -24,6 +24,7 @@ Página completa da última versão: [Releases (`latest`)](https://github.com/cl
 ## 🔄 Atualizações diretas no aplicativo
 
 - O **GCP-Video Editor** verifica automaticamente este canal público ao abrir (e a cada 30 minutos enquanto aberto), baixa o instalador exato do seu sistema operacional, confere o hash `SHA-256` e atualiza por cima sem perder projetos.
+- **Linux portátil:** se o atualizador oferecer o pacote da distribuição para uma cópia instalada pelo `install-linux.sh`, use o `.tar.gz` da tabela e execute o instalador novamente para atualizar a cópia portátil no mesmo local.
 - **Android (`1.6.1+`):** o APK agora usa chave de assinatura permanente de produção. Quem estava na versão `1.5.1` ou anterior faz apenas uma migração única (exportar projetos → desinstalar a versão antiga → instalar a `1.6.1`). Da `1.6.1` em diante, todas as futuras atualizações são instaladas diretamente dentro do app.
 
 ---
