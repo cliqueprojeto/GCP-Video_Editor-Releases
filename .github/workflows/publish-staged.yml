@@ -1,0 +1,44 @@
+name: Publicar Release Oficial
+
+on:
+  push:
+    branches:
+      - 'stage/v*'
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    name: Publicar release e limpar staging
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verificar integridade SHA-256 e publicar Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME#stage/}"
+          VERSION="${TAG#v}"
+          echo "Publicando release $TAG ($VERSION)..."
+
+          cd staged
+          sha256sum -c SHA256SUMS.txt
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release delete "$TAG" --yes
+          fi
+
+          gh release create "$TAG" \
+            --target main \
+            --title "GCP-Video Editor ${VERSION}" \
+            --notes-file ../release-notes.md \
+            --latest \
+            *
+
+          echo "Release $TAG publicada com sucesso!"
+
+      - name: Remover branch temporária de staging
+        run: |
+          git push origin --delete "${GITHUB_REF_NAME}" || true
