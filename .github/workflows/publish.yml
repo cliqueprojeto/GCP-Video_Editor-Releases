@@ -1,0 +1,95 @@
+name: Publicar instaladores oficiais
+
+on:
+  workflow_dispatch:
+    inputs:
+      plan:
+        description: Versão, downloads temporários do GitHub e checksums dos instaladores
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Baixar e verificar os oito instaladores
+        run: |
+          python3 - <<'PY'
+          import concurrent.futures
+          import hashlib
+          import json
+          import os
+          import pathlib
+          import re
+          import subprocess
+          import urllib.parse
+
+          event = json.loads(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+          plan = json.loads(event["inputs"]["plan"])
+          tag = plan["tag"]
+          if not re.fullmatch(r"v\d+\.\d+\.\d+", tag):
+              raise SystemExit("Versão inválida")
+          version = tag[1:]
+          expected = {
+              f"gcp-video-editor-bin-{version}-1-x86_64.pkg.tar.zst",
+              f"gcp-video-editor_{version}_amd64.deb",
+              f"gcp-video-editor-{version}-1.x86_64.rpm",
+              f"gcp-video-editor-{version}-linux-x86_64.tar.gz",
+              f"GCP-Video-Editor-{version}-Android.apk",
+              f"GCP-Video-Editor-{version}-Windows-x64-Setup.exe",
+              f"GCP-Video-Editor-{version}-macOS-arm64.dmg",
+              f"GCP-Video-Editor-{version}-macOS-x86_64.dmg",
+          }
+          installers = plan["installers"]
+          if len(installers) != len(expected) or {item["name"] for item in installers} != expected:
+              raise SystemExit("Lista de instaladores incompleta ou inválida")
+          out = pathlib.Path("release")
+          out.mkdir()
+
+          def download(item):
+              name = item["name"]
+              url = urllib.parse.urlsplit(item["url"])
+              expected_hash = item["sha256"].lower()
+              if (
+                  url.scheme != "https" or url.netloc != "release-assets.githubusercontent.com"
+                  or not re.fullmatch(r"[a-f0-9]{64}", expected_hash)
+              ):
+                  raise ValueError(f"Origem ou SHA-256 inválido para {name}")
+              path = out / name
+              result = subprocess.run(
+                  ["curl", "--silent", "--fail", "--retry", "2", "--max-time", "120",
+                   "--output", str(path), "--", url.geturl()],
+                  capture_output=True,
+              )
+              if result.returncode != 0:
+                  raise RuntimeError(f"O download temporário expirou ou falhou para {name}")
+              with path.open("rb") as stream:
+                  if hashlib.file_digest(stream, "sha256").hexdigest() != expected_hash:
+                      raise ValueError(f"Falha na verificação de {name}")
+              record = f"{expected_hash}  {name}\n"
+              (out / f"{name}.sha256").write_text(record)
+              return record
+
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
+              records = list(executor.map(download, sorted(installers, key=lambda item: item["name"])))
+          (out / "SHA256SUMS.txt").write_text("".join(records))
+          with open(os.environ["GITHUB_ENV"], "a") as env:
+              env.write(f"RELEASE_TAG={tag}\n")
+              env.write("MARK_LATEST=" + ("true" if plan.get("latest") is True else "false") + "\n")
+          PY
+      - name: Publicar no canal oficial
+        run: |
+          if [ "$(gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" != "true" ]; then
+            echo "A versão já foi publicada."
+            exit 0
+          fi
+          gh release upload "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --clobber release/*
+          count=$(gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '[.assets[] | select(.state == "uploaded")] | length')
+          test "$count" -eq 17
+          gh release edit "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --draft=false --latest="$MARK_LATEST"
