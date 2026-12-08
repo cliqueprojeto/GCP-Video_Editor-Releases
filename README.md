@@ -2,6 +2,8 @@
 
 Este repositório público distribui os instaladores oficiais e o canal de atualizações diretas dentro do aplicativo do **GCP-Video Editor**, desenvolvido por **Bruno Albertini | Gestão Cultural Pro** ([www.gestaoculturalpro.com.br](https://www.gestaoculturalpro.com.br)).
 
+O código-fonte completo e o histórico de desenvolvimento estão disponíveis na [branch pública `codigo-fonte`](https://github.com/cliqueprojeto/GCP-Video_Editor-Releases/tree/codigo-fonte).
+
 ## ⬇️ Baixar a última versão (`v1.8.0`)
 
 O arquivo `SHA256SUMS.txt` contém os hashes para conferir a integridade de cada pacote.
